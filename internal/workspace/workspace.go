@@ -76,7 +76,34 @@ func (w *WS) Dir(r manifest.Repo) string { return w.M.RepoDir(w.Root, r) }
 func (w *WS) MainDir(r manifest.Repo) string { return w.M.RepoDir(w.Main, r) }
 
 // Present reports whether r is checked out here.
-func (w *WS) Present(ctx context.Context, r manifest.Repo) bool { return gitx.IsRepo(ctx, w.Dir(r)) }
+func (w *WS) Present(ctx context.Context, r manifest.Repo) bool {
+	return Contained(w.Root, w.Dir(r)) == nil && gitx.IsRepo(ctx, w.Dir(r))
+}
+
+// Contained refuses a path that is not strictly under root or that crosses a
+// symlink below root. Manifests come from cloned repos: a committed symlink such as
+// workspace -> .. must never let a clone or a removal reach outside the checkout.
+func Contained(root, p string) error {
+	rel, err := filepath.Rel(root, p)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) || filepath.IsAbs(rel) {
+		return fmt.Errorf("%s is not inside %s", p, root)
+	}
+	cur := root
+	for _, part := range strings.Split(rel, string(os.PathSeparator)) {
+		cur = filepath.Join(cur, part)
+		st, err := os.Lstat(cur)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if st.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing %s: %s is a symlink", p, cur)
+		}
+	}
+	return nil
+}
 
 // Resolve picks the repos an operation acts on: --only names, else the selection,
 // else whatever is checked out.
@@ -231,6 +258,9 @@ func (w *WS) Orphans() []string {
 // from the main checkout's clone (cloned there first if needed) using strategy.
 func (w *WS) Materialize(ctx context.Context, r manifest.Repo, strategy string) (string, error) {
 	dest := w.Dir(r)
+	if err := Contained(w.Root, dest); err != nil {
+		return "", err
+	}
 	if gitx.IsRepo(ctx, dest) {
 		return "present", nil
 	}
@@ -289,6 +319,9 @@ func (w *WS) Remove(ctx context.Context, r manifest.Repo, force bool) ([]string,
 
 // RemoveDir removes one sub-repo checkout at dir. umbrella is the checkout holding it.
 func RemoveDir(ctx context.Context, umbrella, dir string, submodule, force, offline bool) ([]string, error) {
+	if err := Contained(umbrella, dir); err != nil {
+		return []string{err.Error()}, err
+	}
 	if _, err := os.Stat(dir); err != nil {
 		return nil, nil
 	}

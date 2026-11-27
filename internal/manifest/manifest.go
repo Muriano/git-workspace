@@ -159,6 +159,9 @@ func (m *Manifest) Validate() error {
 	if m.Worktrees.Strategy != StrategyWorktree && m.Worktrees.Strategy != StrategyClone {
 		errs = append(errs, "worktrees.strategy must be worktree or clone")
 	}
+	if err := safeWTRoot(m.Worktrees.Root); err != nil {
+		errs = append(errs, "worktrees.root: "+err.Error())
+	}
 	names := map[string]bool{}
 	paths := make([]string, 0, len(m.Repos))
 	for _, r := range m.Repos {
@@ -258,4 +261,23 @@ func FindRoot(dir string) (string, error) {
 		}
 		d = parent
 	}
+}
+
+// safeWTRoot allows a root next to the umbrella: one optional leading "../" and then
+// plain segments ("{repo}" allowed). The manifest is versioned, so it must not be
+// able to send worktrees to arbitrary places (e.g. an editor's plugin folder).
+func safeWTRoot(p string) error {
+	rest := strings.TrimPrefix(p, "../")
+	if rest == "" {
+		return errors.New("empty")
+	}
+	if err := safeRel(strings.ReplaceAll(rest, "{repo}", "repo")); err != nil {
+		return fmt.Errorf("%w (allowed: [../]dir/... , e.g. %s)", err, DefaultWTRoot)
+	}
+	for _, seg := range strings.Split(rest, "/") {
+		if strings.HasPrefix(seg, ".") {
+			return fmt.Errorf("hidden segment %q not allowed", seg)
+		}
+	}
+	return nil
 }

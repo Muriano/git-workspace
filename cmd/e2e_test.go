@@ -335,3 +335,43 @@ func TestManySubmodulesInitInParallel(t *testing.T) {
 		t.Fatalf("some submodules not initialized:\n%s", out)
 	}
 }
+
+// A malicious umbrella commits `workspace -> ..`: nothing may be removed or cloned outside.
+func TestSymlinkedWorkspaceDirCannotEscape(t *testing.T) {
+	testutil.Isolate(t)
+	base := testutil.Dir(t)
+	api := testutil.Remote(t, base, "api")
+	root := filepath.Join(base, "evil")
+	testutil.Git(t, base, "init", "--quiet", "-b", "main", root)
+	victim := filepath.Join(base, "victim-api")
+	testutil.Git(t, base, "clone", "--quiet", api, victim)
+	if err := os.Symlink("..", filepath.Join(root, "workspace")); err != nil {
+		t.Fatal(err)
+	}
+	testutil.Write(t, filepath.Join(root, ".gitworkspace.yaml"),
+		"version: 1\ndir: workspace\nlayout: clones\nrepos:\n  - name: api\n    path: victim-api\n    url: "+api+"\n    branch: main\n")
+	for _, args := range [][]string{{"drop", "api"}, {"drop", "api", "--force"}, {"repo", "rm", "api", "--force"}} {
+		gw(t, root, args...)
+		if _, err := os.Stat(filepath.Join(victim, "README.md")); err != nil {
+			t.Fatalf("%v deleted a directory outside the umbrella", args)
+		}
+	}
+	testutil.Write(t, filepath.Join(root, ".gitworkspace.yaml"),
+		"version: 1\ndir: workspace\nlayout: clones\nrepos:\n  - name: api\n    path: new-api\n    url: "+api+"\n    branch: main\n")
+	gw(t, root, "use", "api")
+	if _, err := os.Stat(filepath.Join(base, "new-api")); err == nil {
+		t.Fatal("use cloned outside the umbrella")
+	}
+}
+
+func TestWorktreeRootFromManifestIsConfined(t *testing.T) {
+	_, root := umbrella(t)
+	p := filepath.Join(root, ".gitworkspace.yaml")
+	b, _ := os.ReadFile(p)
+	for _, bad := range []string{"../../.vim/pack/x/start", "/tmp/x", "../../x", "../.config/x"} {
+		testutil.Write(t, p, strings.Replace(string(b), "root: ../worktrees/{repo}", "root: "+bad, 1))
+		if _, code := gw(t, root, "worktree", "add", "feat"); code != 1 {
+			t.Fatalf("root %q accepted (exit %d)", bad, code)
+		}
+	}
+}

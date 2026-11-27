@@ -126,3 +126,16 @@ func TestImporters(t *testing.T) {
 		}
 	})
 }
+
+func TestWorktreeRoot(t *testing.T) {
+	for root, ok := range map[string]bool{
+		"../worktrees/{repo}": true, "wt": true, "../wt/{repo}/x": true,
+		"/abs": false, "../../x": false, "../.vim/x": false, "a/../b": false, "": false,
+	} {
+		m := valid()
+		m.Worktrees.Root = root
+		if err := m.Validate(); (err == nil) != ok {
+			t.Errorf("root %q: valid=%v want %v (%v)", root, err == nil, ok, err)
+		}
+	}
+}

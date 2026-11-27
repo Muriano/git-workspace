@@ -301,7 +301,7 @@ umbrella worktree are removed. Branches are kept (clean them with git-gone).`,
 		failed := 0
 		for i, d := range dirs {
 			res[i] = rr{Dir: d, Reasons: checks[i].Reasons}
-			if _, err := workspace.RemoveDir(ctx, target, d, false, true, w.Offline); err != nil {
+			if _, err := workspace.RemoveDir(ctx, target, d, false, wtRmForce, w.Offline); err != nil {
 				res[i].Error = err.Error()
 				failed++
 			} else {
