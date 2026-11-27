@@ -1,0 +1,48 @@
+# Docs: https://goreleaser.com
+version: 2
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: git-workspace
+    binary: git-workspace
+    main: .
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w
+      - -X github.com/Muriano/git-workspace/cmd.Version={{.Version}}
+      - -X github.com/Muriano/git-workspace/cmd.CommitHash={{.ShortCommit}}
+      - -X github.com/Muriano/git-workspace/cmd.BuildTime={{.Date}}
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+
+archives:
+  # plain binaries: what self-update downloads (git-workspace-<os>-<arch>)
+  - id: bin
+    formats: [binary]
+    name_template: "{{ .ProjectName }}-{{ .Os }}-{{ .Arch }}"
+  # tarballs for Homebrew
+  - id: tgz
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  sort: asc
+  filters:
+    exclude: ["^docs:", "^test:", "^chore:", "^ci:"]
+
+release:
+  github:
+    owner: Muriano
+    name: git-workspace
+  prerelease: auto
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"

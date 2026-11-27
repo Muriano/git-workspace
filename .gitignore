@@ -1,0 +1,4 @@
+/dist/
+/git-workspace
+*.test
+coverage.out
