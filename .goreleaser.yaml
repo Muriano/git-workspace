@@ -53,9 +53,13 @@ homebrew_casks:
     repository:
       owner: Muriano
       name: homebrew-tap
-      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
-    # without the secret the release still succeeds; the cask goes by PR
-    skip_upload: '{{ if index .Env "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
+      branch: main
+      # pushed over SSH with a deploy key that can write only to the tap
+      git:
+        url: git@github.com:muriano/homebrew-tap.git
+        private_key: "{{ .Env.HOMEBREW_TAP_SSH_KEY }}"
+    # without the secret (forks, local runs) the release still succeeds
+    skip_upload: '{{ if index .Env "HOMEBREW_TAP_SSH_KEY" }}false{{ else }}true{{ end }}'
     directory: Casks
     homepage: https://github.com/Muriano/git-workspace
     description: Manage umbrella repositories that host other repositories
