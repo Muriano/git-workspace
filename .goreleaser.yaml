@@ -46,3 +46,25 @@ release:
 
 snapshot:
   version_template: "{{ incpatch .Version }}-next"
+
+homebrew_casks:
+  - name: git-workspace
+    ids: [tgz]
+    repository:
+      owner: Muriano
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    # without the secret the release still succeeds; the cask goes by PR
+    skip_upload: '{{ if index .Env "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
+    directory: Casks
+    homepage: https://github.com/Muriano/git-workspace
+    description: Manage umbrella repositories that host other repositories
+    license: MIT
+    binaries: [git-workspace]
+    # binaries are not notarized: drop the quarantine flag so Gatekeeper lets them run
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/git-workspace"]
+          end
