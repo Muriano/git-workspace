@@ -263,11 +263,14 @@ func FindRoot(dir string) (string, error) {
 	}
 }
 
-// safeWTRoot allows a root next to the umbrella: one optional leading "../" and then
+// safeWTRoot allows a root next to the umbrella: exactly one leading "../" and then
 // plain segments ("{repo}" allowed). The manifest is versioned, so it must not be
 // able to send worktrees to arbitrary places (e.g. an editor's plugin folder).
 func safeWTRoot(p string) error {
-	rest := strings.TrimPrefix(p, "../")
+	rest, ok := strings.CutPrefix(p, "../")
+	if !ok {
+		return fmt.Errorf("must start with ../ (outside the umbrella, whose tree comes from the repo), e.g. %s", DefaultWTRoot)
+	}
 	if rest == "" {
 		return errors.New("empty")
 	}

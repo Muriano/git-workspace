@@ -72,6 +72,10 @@ var wtAddCmd = &cobra.Command{
 		p := wtAddOpts.path
 		if p == "" {
 			p = worktreePath(w, name)
+			// the root comes from the versioned manifest: never follow a symlink to get there
+			if err := workspace.Contained(filepath.Dir(w.Main), p); err != nil {
+				return fmt.Errorf("worktrees.root: %w", err)
+			}
 		}
 		if p, err = filepath.Abs(p); err != nil {
 			return err

@@ -143,6 +143,9 @@ Nothing is committed: review with git status and commit.`,
 		var paths []string
 		for _, s := range plan {
 			dir := filepath.Join(w.Root, filepath.FromSlash(s.Path))
+			if err := workspace.Contained(w.Root, dir); err != nil {
+				return err
+			}
 			if materialize.Kind(ctx, dir) == "submodule" {
 				if err := absorbOut(cmd, dir); err != nil {
 					return fmt.Errorf("%s: %w (repos listed before it were already made standalone; the index is untouched, re-run after fixing)", s.Name, err)

@@ -375,3 +375,23 @@ func TestWorktreeRootFromManifestIsConfined(t *testing.T) {
 		}
 	}
 }
+
+func TestWorktreeRootThroughCommittedSymlink(t *testing.T) {
+	base, root := umbrella(t)
+	target := filepath.Join(base, "fakehome", ".vim", "pack", "x", "start")
+	if err := os.MkdirAll(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(root, "wt")); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(root, ".gitworkspace.yaml")
+	b, _ := os.ReadFile(p)
+	testutil.Write(t, p, strings.Replace(string(b), "root: ../worktrees/{repo}", "root: ../umb/wt", 1))
+	if _, code := gw(t, root, "worktree", "add", "feat"); code != 1 {
+		t.Fatalf("worktree created through a symlink (exit %d)", code)
+	}
+	if ents, _ := os.ReadDir(target); len(ents) != 0 {
+		t.Fatal("files written through the symlink")
+	}
+}
